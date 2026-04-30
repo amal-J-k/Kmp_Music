@@ -61,6 +61,9 @@ class MusicPlayerViewModel : ViewModel() {
             is PlayerAction.Next     -> playNext()
             is PlayerAction.Previous -> playPrevious()
             is PlayerAction.Seek     -> seekTo(action.position)
+            is PlayerAction.ChangeTab -> {
+                _state.value = _state.value.copy(selectedLibraryTab = action.index)
+            }
         }
     }
 
@@ -91,12 +94,10 @@ class MusicPlayerViewModel : ViewModel() {
     }
 
     private fun loadTrack(track: MusicTrack) {
-        // We need to decide which list we are playing from to handle Next/Previous correctly
-        // For now, combine them or just use the one the track belongs to
         val isOnline = track.filePath.startsWith("http")
         val activeList = if (isOnline) _state.value.onlineTracks else _state.value.playlist
         
-        val index = activeList.indexOf(track)
+        val index = activeList.indexOfFirst { it.id == track.id }
         
         player.play(track.filePath)
         _state.value = _state.value.copy(
@@ -106,6 +107,17 @@ class MusicPlayerViewModel : ViewModel() {
             currentPosition = 0L,
             duration = if (track.duration > 0) track.duration else player.getDuration()
         )
+        
+        if (isOnline) {
+            viewModelScope.launch {
+                val suggestions = repository.getSongSuggestions(track.id)
+                if (suggestions.isNotEmpty()) {
+                    val newList = listOf(track) + suggestions.filter { it.id != track.id }
+                    _state.value = _state.value.copy(onlineTracks = newList, currentIndex = 0)
+                }
+            }
+        }
+        
         startProgressTracking()
     }
 

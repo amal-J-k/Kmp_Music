@@ -16,7 +16,7 @@ kotlin {
         }
     }
 
-    jvm() // Keep the default name to match common conventions and avoid "SourceSet with name 'jvmMain' not found" errors in some tooling
+    jvm() // Desktop target
 
     listOf(
         iosArm64(),
@@ -28,7 +28,7 @@ kotlin {
         }
     }
 
-    js {
+    js(IR) {
         browser()
         binaries.executable()
     }
@@ -51,6 +51,10 @@ kotlin {
                 implementation(libs.androidx.lifecycle.viewmodelCompose)
                 implementation(libs.androidx.lifecycle.runtimeCompose)
                 implementation(projects.shared)
+                
+                // Coil for cross-platform image loading
+                implementation(libs.coil.compose)
+                implementation(libs.coil.network.ktor)
             }
         }
 
@@ -60,17 +64,22 @@ kotlin {
             }
         }
 
-        val jvmMain by getting {
-            dependencies {
-                implementation(compose.desktop.currentOs)
-                implementation(libs.compose.uiToolingPreview)
-            }
-        }
-
         val androidMain by getting {
             dependencies {
                 implementation(libs.compose.uiToolingPreview)
                 implementation(libs.androidx.activity.compose)
+                
+                // Media3 for background play on Android
+                implementation(libs.media3.exoplayer)
+                implementation(libs.media3.session)
+                implementation(libs.media3.common)
+            }
+        }
+
+        val jvmMain by getting {
+            dependencies {
+                implementation(compose.desktop.currentOs)
+                implementation(libs.compose.uiToolingPreview)
             }
         }
     }

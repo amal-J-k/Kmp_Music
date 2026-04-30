@@ -16,24 +16,25 @@ kotlin {
         }
     }
 
-    iosArm64()
-    iosSimulatorArm64()
+    jvm()
 
-    jvm {
-        compilerOptions {
-            jvmTarget.set(JvmTarget.JVM_17)
+    listOf(
+        iosArm64(),
+        iosSimulatorArm64()
+    ).forEach { iosTarget ->
+        iosTarget.binaries.framework {
+            baseName = "shared"
+            isStatic = true
         }
     }
 
-    js {
+    js(IR) {
         browser()
-        binaries.executable()
     }
 
     @OptIn(ExperimentalWasmDsl::class)
     wasmJs {
         browser()
-        binaries.executable()
     }
 
     sourceSets {
@@ -50,27 +51,26 @@ kotlin {
             implementation(libs.ktor.client.core)
             implementation(libs.ktor.client.content.negotiation)
             implementation(libs.ktor.serialization.kotlinx.json)
-        }
-
-        commonTest.dependencies {
-            implementation(libs.kotlin.test)
+            
+            implementation(libs.coil.compose)
+            implementation(libs.coil.network.ktor)
         }
 
         androidMain.dependencies {
             implementation(libs.compose.uiToolingPreview)
             implementation(libs.androidx.activity.compose)
             implementation(libs.ktor.client.okhttp)
+            
+            // Media3 dependencies for Android background playback
+            implementation(libs.media3.exoplayer)
+            implementation(libs.media3.session)
+            implementation(libs.media3.common)
         }
 
         jvmMain.dependencies {
             implementation(compose.desktop.currentOs)
-            implementation(libs.compose.uiToolingPreview)
             implementation(libs.ktor.client.java)
             implementation(libs.kotlinx.coroutines.swing)
-            implementation("com.mpatric:mp3agic:0.9.1")
-            implementation("com.googlecode.soundlibs:mp3spi:1.9.5.4")
-            implementation("com.googlecode.soundlibs:jlayer:1.0.1.4")
-            implementation("com.googlecode.soundlibs:tritonus-share:0.3.7.4")
         }
     }
 }
@@ -78,12 +78,10 @@ kotlin {
 android {
     namespace = "org.example.project.shared"
     compileSdk = libs.versions.android.compileSdk.get().toInt()
-
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
-
     defaultConfig {
         minSdk = libs.versions.android.minSdk.get().toInt()
     }

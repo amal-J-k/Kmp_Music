@@ -15,7 +15,6 @@ import org.example.project.state.PlayerAction
 
 @Composable
 fun App() {
-    // Fixed: Using ViewModel with a custom factory to avoid UnsupportedOperationException on Desktop
     val viewModel: MusicPlayerViewModel = viewModel { MusicPlayerViewModel() }
     
     var currentScreen by remember { mutableStateOf(Screen.Library) }
@@ -44,7 +43,8 @@ fun App() {
                             },
                             onSearchOnline = { query ->
                                 viewModel.searchOnline(query)
-                            }
+                            },
+                            onAction = { action -> viewModel.dispatch(action) }
                         )
                         Screen.Player -> PlayerScreen(
                             state = state,
@@ -54,7 +54,6 @@ fun App() {
                     }
                 }
 
-                // MiniPlayer slides in when a track is loaded and we're on Library screen
                 AnimatedVisibility(
                     visible = state.currentTrack != null && currentScreen == Screen.Library,
                     enter = slideInVertically { it },

@@ -5,7 +5,6 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Cloud
 import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
@@ -19,6 +18,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import coil3.compose.AsyncImage
 import org.example.project.model.MusicTrack
 import org.example.project.ui.utils.adaptiveDp
 import org.example.project.ui.utils.adaptiveSp
@@ -47,27 +47,26 @@ fun MiniPlayer(
                     .padding(adaptiveDp(8.dp)),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                // Album Art
+                // Album Art / Thumbnail
                 Box(
                     modifier = Modifier
                         .size(adaptiveDp(42.dp))
                         .clip(RoundedCornerShape(adaptiveDp(8.dp)))
-                        .background(MaterialTheme.colorScheme.primary),
+                        .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.2f)),
                     contentAlignment = Alignment.Center
                 ) {
-                    val isOnline = track.filePath.startsWith("http")
-                    if (isOnline) {
-                        Icon(
-                            imageVector = Icons.Default.Cloud,
+                    if (track.albumArt != null) {
+                        AsyncImage(
+                            model = track.albumArt,
                             contentDescription = null,
-                            tint = MaterialTheme.colorScheme.onPrimary,
-                            modifier = Modifier.size(adaptiveDp(20.dp))
+                            modifier = Modifier.fillMaxSize(),
+                            contentScale = ContentScale.Crop
                         )
                     } else {
                         Icon(
                             imageVector = Icons.Default.MusicNote,
                             contentDescription = null,
-                            tint = MaterialTheme.colorScheme.onPrimary,
+                            tint = MaterialTheme.colorScheme.primary,
                             modifier = Modifier.size(adaptiveDp(20.dp))
                         )
                     }

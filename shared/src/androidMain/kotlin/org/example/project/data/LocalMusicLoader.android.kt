@@ -16,15 +16,13 @@ actual object LocalMusicLoader {
         appContext = context.applicationContext
     }
 
+    fun getContext(): Context = appContext ?: throw IllegalStateException("LocalMusicLoader not initialized with context")
+
     actual fun loadMusicFromDirectory(path: String): List<MusicTrack> {
         val context = appContext ?: return emptyList()
         return queryMediaStore(context)
     }
 
-    /**
-     * Queries Android MediaStore for all audio files on the device.
-     * Returns a list of MusicTrack objects with metadata from MediaStore.
-     */
     fun loadAllTracks(): List<MusicTrack> {
         val context = appContext ?: return emptyList()
         return queryMediaStore(context)
@@ -49,7 +47,6 @@ actual object LocalMusicLoader {
             MediaStore.Audio.Media.ALBUM_ID
         )
 
-        // Only query music files, exclude very short clips (under 30 seconds)
         val selection = "${MediaStore.Audio.Media.IS_MUSIC} != 0 AND ${MediaStore.Audio.Media.DURATION} >= 30000"
         val sortOrder = "${MediaStore.Audio.Media.TITLE} ASC"
 
@@ -73,7 +70,6 @@ actual object LocalMusicLoader {
                     val id = cursor.getLong(idCol)
                     val albumId = cursor.getLong(albumIdCol)
 
-                    // Build content URI for album art
                     val albumArtUri = ContentUris.withAppendedId(
                         Uri.parse("content://media/external/audio/albumart"),
                         albumId

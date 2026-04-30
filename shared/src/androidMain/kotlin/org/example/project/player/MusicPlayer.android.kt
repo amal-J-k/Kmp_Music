@@ -1,85 +1,80 @@
 package org.example.project.player
 
-import android.media.AudioAttributes
-import android.media.MediaPlayer
-import android.util.Log
+import android.content.ComponentName
+import android.content.Context
+import androidx.media3.common.MediaItem
+import androidx.media3.common.Player
+import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.session.MediaController
+import androidx.media3.session.SessionToken
+import org.example.project.data.LocalMusicLoader
+import org.example.project.PlaybackService
 
 /**
- * Android actual implementation using MediaPlayer for local and online playback.
+ * Android actual implementation using Media3 ExoPlayer for background playback.
  */
 actual class MusicPlayer actual constructor() {
 
-    private var mediaPlayer: MediaPlayer? = null
+    private var exoPlayer: ExoPlayer? = null
     private var completionListener: (() -> Unit)? = null
+    private val context: Context = LocalMusicLoader.getContext()
+
+    init {
+        exoPlayer = ExoPlayer.Builder(context).build().apply {
+            addListener(object : Player.Listener {
+                override fun onPlaybackStateChanged(playbackState: Int) {
+                    if (playbackState == Player.STATE_ENDED) {
+                        completionListener?.invoke()
+                    }
+                }
+            })
+        }
+        
+        // Start the PlaybackService to ensure background capability
+        try {
+            val sessionToken = SessionToken(context, ComponentName(context, PlaybackService::class.java))
+            MediaController.Builder(context, sessionToken).buildAsync()
+        } catch (e: Exception) {
+            e.printStackTrace()
+        }
+    }
 
     actual fun play(filePath: String) {
-        try {
-            release()
-            mediaPlayer = MediaPlayer().apply {
-                setAudioAttributes(
-                    AudioAttributes.Builder()
-                        .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
-                        .setUsage(AudioAttributes.USAGE_MEDIA)
-                        .build()
-                )
-                setDataSource(filePath)
-                setOnPreparedListener { 
-                    it.start() 
-                }
-                setOnCompletionListener { 
-                    completionListener?.invoke() 
-                }
-                setOnErrorListener { _, what, extra ->
-                    Log.e("MusicPlayer", "MediaPlayer Error: what=$what extra=$extra")
-                    true
-                }
-                prepareAsync() // Better for network streams to avoid blocking UI
-            }
-        } catch (e: Exception) {
-            Log.e("MusicPlayer", "Failed to play: $filePath", e)
+        exoPlayer?.let { player ->
+            val mediaItem = MediaItem.fromUri(filePath)
+            player.setMediaItem(mediaItem)
+            player.prepare()
+            player.play()
         }
     }
 
     actual fun pause() {
-        if (mediaPlayer?.isPlaying == true) {
-            mediaPlayer?.pause()
-        }
+        exoPlayer?.pause()
     }
 
     actual fun resume() {
-        mediaPlayer?.start()
+        exoPlayer?.play()
     }
 
     actual fun stop() {
-        mediaPlayer?.stop()
+        exoPlayer?.stop()
     }
 
     actual fun seekTo(positionMs: Long) {
-        mediaPlayer?.seekTo(positionMs.toInt())
+        exoPlayer?.seekTo(positionMs)
     }
 
     actual fun getCurrentPosition(): Long {
-        return try {
-            mediaPlayer?.currentPosition?.toLong() ?: 0L
-        } catch (e: Exception) {
-            0L
-        }
+        return exoPlayer?.currentPosition ?: 0L
     }
 
     actual fun getDuration(): Long {
-        return try {
-            mediaPlayer?.duration?.toLong() ?: 0L
-        } catch (e: Exception) {
-            0L
-        }
+        val duration = exoPlayer?.duration ?: 0L
+        return if (duration < 0) 0L else duration
     }
 
     actual fun isPlaying(): Boolean {
-        return try {
-            mediaPlayer?.isPlaying ?: false
-        } catch (e: Exception) {
-            false
-        }
+        return exoPlayer?.isPlaying ?: false
     }
 
     actual fun setOnCompletionListener(listener: () -> Unit) {
@@ -87,8 +82,7 @@ actual class MusicPlayer actual constructor() {
     }
 
     actual fun release() {
-        mediaPlayer?.stop()
-        mediaPlayer?.release()
-        mediaPlayer = null
+        exoPlayer?.release()
+        exoPlayer = null
     }
 }

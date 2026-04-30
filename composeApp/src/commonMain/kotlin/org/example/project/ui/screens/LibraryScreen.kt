@@ -23,8 +23,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import coil3.compose.AsyncImage
 import org.example.project.model.MusicTrack
 import org.example.project.state.MusicPlayerState
+import org.example.project.state.PlayerAction
 import org.example.project.ui.utils.formatDuration
 import org.example.project.ui.utils.adaptiveDp
 import org.example.project.ui.utils.adaptiveSp
@@ -34,13 +36,13 @@ fun LibraryScreen(
     state: MusicPlayerState,
     onTrackSelected: (MusicTrack) -> Unit,
     onDirectorySelected: (String) -> Unit,
-    onSearchOnline: (String) -> Unit = {}
+    onSearchOnline: (String) -> Unit = {},
+    onAction: (PlayerAction) -> Unit
 ) {
     var searchQuery by remember { mutableStateOf("") }
-    var selectedTabIndex by remember { mutableStateOf(0) }
+    val selectedTabIndex = state.selectedLibraryTab
     val tabTitles = listOf("Local", "Online")
 
-    // South Indian focus: Automatically search trending or query in Online tab
     LaunchedEffect(searchQuery, selectedTabIndex) {
         if (selectedTabIndex == 1) {
             onSearchOnline(searchQuery)
@@ -58,7 +60,6 @@ fun LibraryScreen(
                         track.album.contains(searchQuery, ignoreCase = true)
             }
         } else {
-            // Online search results are already filtered by the ViewModel/API
             currentTracks
         }
     }
@@ -70,7 +71,6 @@ fun LibraryScreen(
     ) {
         Spacer(modifier = Modifier.windowInsetsTopHeight(WindowInsets.statusBars))
 
-        // Header
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -112,7 +112,6 @@ fun LibraryScreen(
             }
         }
 
-        // Search bar
         OutlinedTextField(
             value = searchQuery,
             onValueChange = { searchQuery = it },
@@ -136,7 +135,6 @@ fun LibraryScreen(
             )
         )
 
-        // Tabs
         TabRow(
             selectedTabIndex = selectedTabIndex,
             containerColor = Color.Transparent,
@@ -146,7 +144,7 @@ fun LibraryScreen(
             tabTitles.forEachIndexed { index, title ->
                 Tab(
                     selected = selectedTabIndex == index,
-                    onClick = { selectedTabIndex = index },
+                    onClick = { onAction(PlayerAction.ChangeTab(index)) },
                     text = {
                         Text(
                             text = title,
@@ -159,45 +157,20 @@ fun LibraryScreen(
             }
         }
 
-        // Content Area
         Box(modifier = Modifier.weight(1f)) {
             when {
                 state.isLoading -> {
                     Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                            CircularProgressIndicator(modifier = Modifier.size(adaptiveDp(48.dp)))
-                            Spacer(modifier = Modifier.height(adaptiveDp(16.dp)))
-                            Text(
-                                text = "Loading music...", 
-                                color = MaterialTheme.colorScheme.onSurfaceVariant, 
-                                fontSize = adaptiveSp(MaterialTheme.typography.bodySmall.fontSize)
-                            )
-                        }
+                        CircularProgressIndicator(modifier = Modifier.size(adaptiveDp(48.dp)))
                     }
                 }
 
                 state.error != null && selectedTabIndex == 0 -> {
                     Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                         Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.padding(adaptiveDp(32.dp))) {
-                            Text(
-                                text = "Something went wrong", 
-                                style = MaterialTheme.typography.titleMedium, 
-                                fontSize = adaptiveSp(MaterialTheme.typography.titleMedium.fontSize), 
-                                color = MaterialTheme.colorScheme.error
-                            )
-                            Text(
-                                text = state.error, 
-                                textAlign = TextAlign.Center, 
-                                style = MaterialTheme.typography.bodySmall, 
-                                fontSize = adaptiveSp(MaterialTheme.typography.bodySmall.fontSize)
-                            )
-                            Button(
-                                onClick = { onDirectorySelected("") }, 
-                                modifier = Modifier.padding(top = adaptiveDp(16.dp)),
-                                shape = RoundedCornerShape(adaptiveDp(12.dp))
-                            ) {
-                                Text("Retry Scan", fontSize = adaptiveSp(MaterialTheme.typography.labelLarge.fontSize))
-                            }
+                            Text(text = "Something went wrong", color = MaterialTheme.colorScheme.error)
+                            Text(text = state.error, textAlign = TextAlign.Center)
+                            Button(onClick = { onDirectorySelected("") }) { Text("Retry Scan") }
                         }
                     }
                 }
@@ -207,20 +180,7 @@ fun LibraryScreen(
                         EmptyLibraryState(onDirectorySelected = onDirectorySelected)
                     } else {
                         Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                Icon(
-                                    Icons.Default.Cloud, 
-                                    contentDescription = null, 
-                                    modifier = Modifier.size(adaptiveDp(64.dp)), 
-                                    tint = MaterialTheme.colorScheme.outline
-                                )
-                                Spacer(modifier = Modifier.height(adaptiveDp(16.dp)))
-                                Text(
-                                    text = "No online tracks found", 
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant, 
-                                    fontSize = adaptiveSp(MaterialTheme.typography.bodyLarge.fontSize)
-                                )
-                            }
+                            Text("No online tracks found")
                         }
                     }
                 }
@@ -252,11 +212,7 @@ private fun TrackItem(
     isCurrentTrack: Boolean,
     onClick: () -> Unit
 ) {
-    val backgroundColor = if (isCurrentTrack) {
-        MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.3f)
-    } else {
-        MaterialTheme.colorScheme.surface
-    }
+    val backgroundColor = if (isCurrentTrack) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.3f) else MaterialTheme.colorScheme.surface
 
     Row(
         modifier = Modifier
@@ -264,58 +220,29 @@ private fun TrackItem(
             .clip(RoundedCornerShape(adaptiveDp(12.dp)))
             .background(backgroundColor)
             .clickable(onClick = onClick)
-            .padding(horizontal = adaptiveDp(12.dp), vertical = adaptiveDp(10.dp)),
+            .padding(horizontal = adaptiveDp(12.dp), vertical = adaptiveDp(8.dp)),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Box(
             modifier = Modifier
-                .size(adaptiveDp(42.dp))
+                .size(adaptiveDp(48.dp))
                 .clip(RoundedCornerShape(adaptiveDp(8.dp)))
-                .background(
-                    if (isCurrentTrack) MaterialTheme.colorScheme.primary
-                    else MaterialTheme.colorScheme.surfaceVariant
-                ),
+                .background(MaterialTheme.colorScheme.surfaceVariant),
             contentAlignment = Alignment.Center
         ) {
             if (track.albumArt != null) {
-                Box(
-                    modifier = Modifier
-                        .size(adaptiveDp(48.dp))
-                        .clip(RoundedCornerShape(adaptiveDp(8.dp)))
-                        .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.2f)),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.MusicNote,
-                        contentDescription = null,
-                        modifier = Modifier.size(adaptiveDp(24.dp)),
-                        tint = MaterialTheme.colorScheme.primary
-                    )
-                }
-            } else if (isCurrentTrack) {
-                Icon(
-                    imageVector = Icons.Default.MusicNote, 
-                    contentDescription = null, 
-                    tint = MaterialTheme.colorScheme.onPrimary, 
-                    modifier = Modifier.size(adaptiveDp(20.dp))
+                AsyncImage(
+                    model = track.albumArt,
+                    contentDescription = null,
+                    modifier = Modifier.fillMaxSize(),
+                    contentScale = ContentScale.Crop
                 )
             } else {
-                val isOnline = track.filePath.startsWith("http")
-                if (isOnline) {
-                    Icon(
-                        imageVector = Icons.Default.Cloud,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.size(adaptiveDp(20.dp))
-                    )
-                } else {
-                    Text(
-                        text = index.toString(),
-                        style = MaterialTheme.typography.labelMedium,
-                        fontSize = adaptiveSp(MaterialTheme.typography.labelMedium.fontSize),
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
+                Icon(
+                    imageVector = Icons.Default.MusicNote, 
+                    contentDescription = null,
+                    tint = if (isCurrentTrack) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+                )
             }
         }
 
@@ -334,7 +261,6 @@ private fun TrackItem(
             Text(
                 text = "${track.artist} • ${track.album}",
                 style = MaterialTheme.typography.bodySmall,
-                fontSize = adaptiveSp(MaterialTheme.typography.bodySmall.fontSize),
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
@@ -344,7 +270,6 @@ private fun TrackItem(
         Text(
             text = formatDuration(track.duration),
             style = MaterialTheme.typography.labelMedium,
-            fontSize = adaptiveSp(MaterialTheme.typography.labelMedium.fontSize),
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
     }
@@ -352,47 +277,9 @@ private fun TrackItem(
 
 @Composable
 private fun EmptyLibraryState(onDirectorySelected: (String) -> Unit) {
-    Box(
-        modifier = Modifier.fillMaxSize(),
-        contentAlignment = Alignment.Center
-    ) {
-        Column(
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(adaptiveDp(12.dp)),
-            modifier = Modifier.padding(adaptiveDp(32.dp))
-        ) {
-            Box(
-                modifier = Modifier
-                    .size(adaptiveDp(80.dp))
-                    .clip(CircleShape)
-                    .background(MaterialTheme.colorScheme.surfaceVariant),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(
-                    imageVector = Icons.Default.MusicNote, 
-                    contentDescription = null, 
-                    modifier = Modifier.size(adaptiveDp(40.dp)), 
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-
-            Text(
-                text = "No local music found", 
-                style = MaterialTheme.typography.titleLarge, 
-                fontSize = adaptiveSp(MaterialTheme.typography.titleLarge.fontSize), 
-                fontWeight = FontWeight.Bold
-            )
-            Text(
-                text = "Grant storage permissions or select a folder to start listening.",
-                textAlign = TextAlign.Center,
-                style = MaterialTheme.typography.bodyMedium,
-                fontSize = adaptiveSp(MaterialTheme.typography.bodyMedium.fontSize),
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-
-            Spacer(modifier = Modifier.height(adaptiveDp(8.dp)))
-
-            DesktopFolderPicker(onDirectorySelected = onDirectorySelected)
-        }
+    Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxSize().padding(32.dp)) {
+        Icon(Icons.Default.MusicNote, null, modifier = Modifier.size(64.dp))
+        Text("No local music found")
+        Button(onClick = { onDirectorySelected("") }) { Text("Select Folder") }
     }
 }

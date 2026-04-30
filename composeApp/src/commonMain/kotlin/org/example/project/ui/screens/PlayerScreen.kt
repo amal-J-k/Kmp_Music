@@ -12,11 +12,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import coil3.compose.AsyncImage
 import org.example.project.state.MusicPlayerState
 import org.example.project.state.PlayerAction
 import org.example.project.ui.utils.formatDuration
@@ -69,7 +71,7 @@ fun PlayerScreen(
                     text = "NOW PLAYING",
                     style = MaterialTheme.typography.labelLarge,
                     fontWeight = FontWeight.Bold,
-                    fontSize = adaptiveDp(12.dp).value.sp
+                    fontSize = 12.sp
                 )
                 IconButton(onClick = { /* More options */ }, modifier = Modifier.size(adaptiveDp(48.dp))) {
                     Icon(Icons.Default.MoreVert, contentDescription = "More", modifier = Modifier.size(adaptiveDp(24.dp)))
@@ -78,10 +80,10 @@ fun PlayerScreen(
 
             Spacer(modifier = Modifier.height(adaptiveDp(32.dp)))
 
-            // Album Art Placeholder
+            // Album Art
             Card(
                 modifier = Modifier
-                    .fillMaxWidth(if (adaptiveDp(1.dp) < 1.dp) 0.6f else 1f) // Smaller on desktop
+                    .fillMaxWidth(if (adaptiveDp(1.dp) < 1.dp) 0.6f else 1f) 
                     .aspectRatio(1f)
                     .clip(RoundedCornerShape(adaptiveDp(24.dp))),
                 elevation = CardDefaults.cardElevation(defaultElevation = adaptiveDp(12.dp))
@@ -92,12 +94,21 @@ fun PlayerScreen(
                         .background(MaterialTheme.colorScheme.primaryContainer),
                     contentAlignment = Alignment.Center
                 ) {
-                    Icon(
-                        imageVector = Icons.Default.MusicNote,
-                        contentDescription = null,
-                        modifier = Modifier.size(adaptiveDp(120.dp)),
-                        tint = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.5f)
-                    )
+                    if (track?.albumArt != null) {
+                        AsyncImage(
+                            model = track.albumArt,
+                            contentDescription = null,
+                            modifier = Modifier.fillMaxSize(),
+                            contentScale = ContentScale.Crop
+                        )
+                    } else {
+                        Icon(
+                            imageVector = Icons.Default.MusicNote,
+                            contentDescription = null,
+                            modifier = Modifier.size(adaptiveDp(120.dp)),
+                            tint = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.5f)
+                        )
+                    }
                 }
             }
 
@@ -111,7 +122,6 @@ fun PlayerScreen(
                 Text(
                     text = track?.title ?: "No Track Selected",
                     style = MaterialTheme.typography.headlineMedium,
-                    fontSize = MaterialTheme.typography.headlineMedium.fontSize * (if (adaptiveDp(1.dp) < 1.dp) 0.8f else 1f),
                     fontWeight = FontWeight.Bold,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
@@ -119,7 +129,6 @@ fun PlayerScreen(
                 Text(
                     text = track?.artist ?: "Unknown Artist",
                     style = MaterialTheme.typography.titleLarge,
-                    fontSize = MaterialTheme.typography.titleLarge.fontSize * (if (adaptiveDp(1.dp) < 1.dp) 0.8f else 1f),
                     color = MaterialTheme.colorScheme.primary,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
